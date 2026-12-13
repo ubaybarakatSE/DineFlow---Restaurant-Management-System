@@ -1,3 +1,4 @@
+
 trigger:
   branches:
     include:
@@ -38,17 +39,14 @@ stages:
         steps:
           - script: |
               mkdir -p build/logs build/coverage
-
               docker build -t dineflow-test:$(Build.BuildId) .
-
               docker run --rm \
                 -v "$(Build.SourcesDirectory)/build:/var/www/html/build" \
                 -w /var/www/html \
                 dineflow-test:$(Build.BuildId) \
                 ./vendor/bin/phpunit -c phpunit.xml --coverage-clover build/coverage/clover.xml
-
               python3 scripts/check_coverage.py
-            displayName: Run Tests and Check Coverage
+            displayName: Run PHPUnit and Coverage Quality Gate
 
           - task: PublishTestResults@2
             displayName: Publish PHPUnit Results
@@ -60,58 +58,7 @@ stages:
               failTaskOnFailedTests: true
               testRunTitle: DineFlow PHPUnit Tests
 
-	  - stage: Scan
-    displayName: Security Scan
-    dependsOn: Test
-    jobs:
-      - job: SecurityScan
-        steps:
-          - task: trivy@2
-            displayName: Scan dependencies and project files
-            inputs:
-              method: install
-              version: latest
-              type: filesystem
-              target: '.'
-              scanners: 'vuln,misconfig,secret'
-              reports: 'html,junit'
-              publish: true
-
-          - task: PublishTestResults@2
-            displayName: Publish dependency scan results
-            condition: succeededOrFailed()
-            inputs:
-              testResultsFormat: JUnit
-              testResultsFiles: '$(TrivyFilesystem.junitReport)'
-              searchFolder: $(Agent.TempDirectory)
-              testRunTitle: DineFlow Dependency Scan
-
-          - script: |
-              docker build -t dineflow:$(Build.BuildId) -f Dockerfile .
-            displayName: Build image for security scan
-
-          - task: trivy@2
-            displayName: Scan Docker image
-            inputs:
-              method: install
-              version: latest
-              type: image
-              target: 'dineflow:$(Build.BuildId)'
-              scanners: vuln
-              reports: 'html,junit'
-              publish: true
-            name: TrivyImage
-
-          - task: PublishTestResults@2
-            displayName: Publish image scan results
-            condition: succeededOrFailed()
-            inputs:
-              testResultsFormat: JUnit
-              testResultsFiles: '$(TrivyImage.junitReport)'
-              searchFolder: $(Agent.TempDirectory)
-              testRunTitle: DineFlow Docker Image Scan
-
-	  - stage: Scan
+  - stage: Scan
     displayName: Security Scan
     dependsOn: Test
     jobs:
@@ -119,8 +66,9 @@ stages:
         steps:
           - task: trivy@2
             name: TrivyFilesystem
-            displayName: Scan dependencies and project files
+            displayName: Scan Dependencies and Project Files
             inputs:
+              method: install
               version: latest
               type: filesystem
               target: .
@@ -130,12 +78,13 @@ stages:
 
           - script: |
               docker build -t dineflow-scan:$(Build.BuildId) -f Dockerfile .
-            displayName: Build image for scanning
+            displayName: Build Image for Security Scan
 
           - task: trivy@2
             name: TrivyImage
-            displayName: Scan Docker image
+            displayName: Scan Docker Image
             inputs:
+              method: install
               version: latest
               type: image
               target: dineflow-scan:$(Build.BuildId)
@@ -144,7 +93,7 @@ stages:
               publish: true
 
           - task: PublishTestResults@2
-            displayName: Publish security scan results
+            displayName: Publish Security Scan Results
             condition: succeededOrFailed()
             inputs:
               testResultsFormat: JUnit
