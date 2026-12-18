@@ -1,12 +1,17 @@
 {
     "name": "ubaybarakat/dineflow",
-    "description": "DineFlow academic demonstration project",
+    "description": "DineFlow academic restaurant management demonstration",
     "type": "project",
     "require": {
         "php": "^8.2"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "DineFlow\\": "src/"
+        }
     },
     "config": {
         "platform": {
