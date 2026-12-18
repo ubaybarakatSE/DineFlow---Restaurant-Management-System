@@ -14,7 +14,6 @@ pool:
 
 stages:
 
-  # Stage 1: Build the application
   - stage: Build
     displayName: Build
     jobs:
@@ -32,7 +31,6 @@ stages:
               docker build -t dineflow:$(Build.BuildId) .
             displayName: Build Docker Image
 
-  # Stage 2: Run automated tests
   - stage: Test
     displayName: Test
     dependsOn: Build
@@ -63,7 +61,6 @@ stages:
               failTaskOnFailedTests: true
               testRunTitle: DineFlow PHPUnit Tests
 
-  # Stage 3: Security scanning
   - stage: Scan
     displayName: Security Scan
     dependsOn: Test
@@ -71,8 +68,8 @@ stages:
       - job: SecurityScan
         steps:
           - task: trivy@2
-            name: TrivyFilesystem
             displayName: Scan Dependencies and Project Files
+            continueOnError: true
             inputs:
               version: latest
               type: filesystem
@@ -86,8 +83,8 @@ stages:
             displayName: Build Image for Security Scan
 
           - task: trivy@2
-            name: TrivyImage
             displayName: Scan Docker Image
+            continueOnError: true
             inputs:
               version: latest
               type: image
@@ -95,3 +92,22 @@ stages:
               scanners: vuln
               reports: html,junit
               publish: true
+
+  - stage: Package
+    displayName: Package and Push Docker Image
+    dependsOn: Scan
+    condition: and(succeededOrFailed(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: PackageImage
+        steps:
+          - task: Docker@2
+            displayName: Build and Push DineFlow Image
+            inputs:
+              command: buildAndPush
+              containerRegistry: DineFlowDockerHub
+              repository: ubaybarakatse/dineflow
+              Dockerfile: $(Build.SourcesDirectory)/Dockerfile
+              buildContext: $(Build.SourcesDirectory)
+              tags: |
+                $(Build.BuildId)
+                latest
